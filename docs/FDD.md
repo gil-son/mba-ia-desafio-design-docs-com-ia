@@ -58,7 +58,7 @@ Detalhado em [ADR-003](./adrs/ADR-003-retry-backoff-dlq.md). Em caso de falha de
 ### 4.d Dead Letter Queue e replay manual
 
 1. Esgotadas as 5 tentativas, o evento é movido da `webhook_outbox` para a tabela `webhook_dead_letter`, junto com a payload, o motivo da última falha e o timestamp ([09:18] Diego).
-2. O reprocessamento é **manual**, via `POST /admin/webhooks/dead-letter/:id/replay` (contrato detalhado na seção 5). Este endpoint:
+2. O reprocessamento é **manual**, via `POST /api/v1/admin/webhooks/dead-letter/:id/replay` (contrato detalhado na seção 5). Este endpoint:
    - Exige que o usuário autenticado tenha **role `ADMIN`**, reaproveitando o middleware `requireRole` já existente em `src/middlewares/auth.middleware.ts` ([09:35]–[09:36] Sofia/Larissa).
    - **Registra em log de auditoria quem executou o replay** (id/email do usuário autenticado, id do evento, timestamp), usando o logger Pino já existente, sem necessidade de infraestrutura de auditoria nova ([09:36] Sofia).
    - Ao ser acionado, recoloca o evento na `webhook_outbox` com status `PENDING` e contador de tentativas zerado, permitindo que o worker o processe novamente no próximo ciclo de polling.
@@ -124,6 +124,29 @@ Response `200 OK`:
 A secret **não** é retornada nesta resposta (proposta de implementação — evitar reexposição de segredo fora do momento de criação/rotação; não discutido explicitamente na reunião).
 
 Erros possíveis: `404 WEBHOOK_NOT_FOUND` ([09:28] Bruno), `400 WEBHOOK_INVALID_URL`, `400 VALIDATION_ERROR`.
+
+### `POST /api/v1/webhooks/:id/rotate-secret`
+
+> **Path e nome exato deste endpoint não têm origem literal na reunião.** Apenas o comportamento foi decidido — rotação de secret via API, com a secret antiga permanecendo válida em paralelo por 24 horas ([09:21]–[09:22] Sofia, [ADR-004](./adrs/ADR-004-autenticacao-hmac-sha256.md)) — o método HTTP e o path abaixo são uma **proposta deste documento**, seguindo a convenção REST já usada nos demais endpoints deste módulo.
+
+Gera uma nova secret para o webhook. A secret anterior permanece válida em paralelo por 24 horas a partir deste momento, dando tempo para o cliente migrar seus sistemas ([09:21]–[09:22] Sofia); passado esse prazo, apenas a nova secret é aceita nas validações de `X-Signature`.
+
+Request: sem corpo.
+```
+POST /api/v1/webhooks/b6e1a2d4-9d3a-4b8e-8f2a-1e6c2f9a7c11/rotate-secret
+```
+
+Response `200 OK`:
+```json
+{
+  "id": "b6e1a2d4-9d3a-4b8e-8f2a-1e6c2f9a7c11",
+  "secret": "whsec_3d7f2a1b9c8e4d6a5b0c1d2e3f4a5b6c",
+  "previousSecretValidUntil": "2026-09-01T14:02:00.000Z",
+  "rotatedAt": "2026-08-31T14:02:00.000Z"
+}
+```
+
+Erros possíveis: `404 WEBHOOK_NOT_FOUND`. Nenhum código de erro novo é necessário na matriz da seção 6 — `WEBHOOK_NOT_FOUND` já cobre o único caso de falha previsto para esta operação.
 
 ### `DELETE /api/v1/webhooks/:id`
 
