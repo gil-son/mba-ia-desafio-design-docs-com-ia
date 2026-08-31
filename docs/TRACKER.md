@@ -67,6 +67,8 @@ Mapeia cada item identificável em `docs/PRD.md`, `docs/RFC.md`, `docs/FDD.md` e
 | FDD-CONTRATO-06 | docs/FDD.md | Contrato de API | `POST /api/v1/admin/webhooks/dead-letter/:id/replay` — replay manual | TRANSCRICAO | [09:18] Diego |
 | FDD-CONTRATO-07 | docs/FDD.md | Contrato de API | Payload do evento enviado ao cliente (event_id, event_type, timestamp, order_id, order_number, from_status, to_status, customer_id, total_cents; sem items) | TRANSCRICAO | [09:43] Diego |
 | FDD-CONTRATO-08 | docs/FDD.md | Contrato de API | Headers do envio: X-Event-Id, X-Signature, X-Timestamp, X-Webhook-Id, Content-Type | TRANSCRICAO | [09:44] Diego |
+| FDD-CONTRATO-09 | docs/FDD.md | Decisão | Comportamento decidido: secret rotacionável via API, com secret antiga válida em paralelo por 24h | TRANSCRICAO | [09:21]–[09:22] Sofia |
+| FDD-CONTRATO-10 | docs/FDD.md | Contrato de API | Contrato proposto do endpoint `POST /api/v1/webhooks/:id/rotate-secret` (método, path e payload de exemplo) | PROPOSTA | docs/FDD.md — path e nome exato do endpoint não têm origem literal na reunião; apenas o comportamento (rotação com grace period) foi decidido |
 | FDD-ERRO-01 | docs/FDD.md | Código de Erro | `WEBHOOK_NOT_FOUND` | TRANSCRICAO | [09:28] Bruno |
 | FDD-ERRO-02 | docs/FDD.md | Código de Erro | `WEBHOOK_INVALID_URL` | TRANSCRICAO | [09:28] Bruno |
 | FDD-ERRO-03 | docs/FDD.md | Código de Erro | `WEBHOOK_SECRET_REQUIRED` | TRANSCRICAO | [09:28] Bruno |
@@ -145,10 +147,17 @@ Mapeia cada item identificável em `docs/PRD.md`, `docs/RFC.md`, `docs/FDD.md` e
 
 ## Resumo de Cobertura
 
-- **Total de linhas no tracker:** 138
+- **Total de linhas no tracker:** 140
 - **Cobertura estimada dos itens identificáveis** nos 4 documentos + 6 ADRs: **~85–90%**. Itens não quebrados em linha própria (por decisão editorial de não fragmentar por frase, conforme orientação): campos individuais de cada payload JSON, cada frase isolada das seções de Riscos/Consequências em prosa, e detalhes de formatação de resposta (paginação) já cobertos indiretamente por outras linhas.
 - **Distribuição por Fonte:**
-  - `TRANSCRICAO`: 104 linhas (~75,4%) — todas com timestamp no formato `[hh:mm] Nome` validado contra `TRANSCRICAO.md`.
-  - `CODIGO`: 20 linhas (~14,5%) — todas com caminho de arquivo real, verificado na exploração do repositório.
-  - `PROPOSTA`: 14 linhas (~10,1%) — itens sem origem na reunião ou no código, sinalizados explicitamente como propostas deste pacote de documentação (matriz de erros complementar, seção de observabilidade do FDD, e duas consequências/alternativa de análise própria no ADR-006).
-- Critérios de aceite do desafio: cobertura ≥80% ✓, `TRANSCRICAO` ≥70% (75,4%) ✓, linhas `CODIGO` ≥5 (20) ✓.
+  - `TRANSCRICAO`: 105 linhas (~75,0%) — todas com timestamp no formato `[hh:mm] Nome` validado contra `TRANSCRICAO.md`.
+  - `CODIGO`: 20 linhas (~14,3%) — todas com caminho de arquivo real, verificado na exploração do repositório.
+  - `PROPOSTA`: 15 linhas (~10,7%) — itens sem origem na reunião ou no código, sinalizados explicitamente como propostas deste pacote de documentação (matriz de erros complementar, seção de observabilidade do FDD, contrato do endpoint de rotação de secret, e duas consequências/alternativa de análise própria no ADR-006).
+- Critérios de aceite do desafio: cobertura ≥80% ✓, `TRANSCRICAO` ≥70% (75,0%) ✓, linhas `CODIGO` ≥5 (20) ✓.
+
+### Atualização (revisão final)
+
+Duas correções foram aplicadas após a revisão final do pacote, ambas identificadas por leitura de ponta a ponta contra o código real e entre documentos:
+
+1. **Prefixo de rota do endpoint de replay de DLQ**, inconsistente entre `docs/adrs/ADR-003-retry-backoff-dlq.md` (2 ocorrências) e a seção 4.d de `docs/FDD.md` (sem `/api/v1`) versus as seções 5 e 12 do próprio FDD (com `/api/v1`, a forma correta, confirmada em `src/app.ts`). As três ocorrências sem prefixo foram corrigidas para `POST /api/v1/admin/webhooks/dead-letter/:id/replay`.
+2. **Lacuna do contrato de rotação de secret**: decisão fechada em [ADR-004](./adrs/ADR-004-autenticacao-hmac-sha256.md) ([09:21]–[09:22] Sofia) e requisito funcional do PRD (RF-09) que não tinham contrato correspondente na seção "Contratos Públicos" do FDD. Adicionado o contrato `POST /api/v1/webhooks/:id/rotate-secret`, com o path/nome explicitamente sinalizado como proposta (linhas `FDD-CONTRATO-09` e `FDD-CONTRATO-10` acima).
